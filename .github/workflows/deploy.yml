@@ -1,0 +1,61 @@
+name: Deploy
+
+# Manual on purpose: every environment costs money while it exists.
+on:
+  workflow_dispatch:
+    inputs:
+      up_to:
+        description: Promote up to this environment
+        type: choice
+        options: [dev, staging, prod]
+        default: dev
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    environment: dev
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+      - id: push
+        env:
+          REPO: ${{ vars.REPOSITORY_URL }}
+        run: |
+          TAG="$GITHUB_SHA"
+          # Tags are immutable, so a re-run reuses the image already pushed
+          if ! aws ecr describe-images --repository-name "${REPO#*/}" --image-ids imageTag="$TAG" >/dev/null 2>&1; then
+            docker build --build-arg APP_VERSION="$TAG" -t "$REPO:$TAG" .
+            docker push "$REPO:$TAG"
+          fi
+          DIGEST=$(aws ecr describe-images --repository-name "${REPO#*/}" --image-ids imageTag="$TAG" --query 'imageDetails[0].imageDigest' --output text)
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+
+  dev:
+    needs: build
+    uses: ./.github/workflows/release.yml
+    with: { environment: dev, digest: "${{ needs.build.outputs.digest }}" }
+
+  staging:
+    needs: [build, dev]
+    if: inputs.up_to != 'dev'
+    uses: ./.github/workflows/release.yml
+    with: { environment: staging, digest: "${{ needs.build.outputs.digest }}" }
+
+  prod:
+    needs: [build, staging]
+    if: inputs.up_to == 'prod'
+    uses: ./.github/workflows/release.yml
+    with: { environment: prod, digest: "${{ needs.build.outputs.digest }}" }

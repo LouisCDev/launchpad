@@ -1,0 +1,41 @@
+name: Release to one environment
+
+on:
+  workflow_call:
+    inputs:
+      environment: { type: string, required: true }
+      digest: { type: string, required: true }
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: Apply
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          TF_VAR_image: ${{ vars.REPOSITORY_URL }}@${{ inputs.digest }}
+          TF_VAR_boundary_arn: ${{ vars.BOUNDARY_ARN }}
+          TF_VAR_region: ${{ vars.AWS_REGION }}
+        run: |
+          terraform -chdir=terraform init -backend-config="bucket=${{ vars.STATE_BUCKET }}" \
+            -backend-config="key=launchpad/$ENVIRONMENT.tfstate" -backend-config="region=${{ vars.AWS_REGION }}"
+          terraform -chdir=terraform apply -auto-approve -var-file="envs/$ENVIRONMENT.tfvars"
+      - name: Confirm this commit is what is serving
+        run: |
+          URL=$(terraform -chdir=terraform output -raw url)
+          curl -sf --retry 20 --retry-all-errors --retry-delay 10 "$URL/version" | tee version.json
+          grep -q "$GITHUB_SHA" version.json
+          echo "${{ inputs.environment }}: $URL" >> "$GITHUB_STEP_SUMMARY"

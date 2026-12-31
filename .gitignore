@@ -1,0 +1,10 @@
+node_modules/
+.terraform/
+.build/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+*.zip
+.env
+!terraform/envs/*.tfvars
