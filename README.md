@@ -6,20 +6,7 @@ A dev, staging and prod container platform on Amazon ECS Fargate, with one image
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  U((Users)) --> ALB[Application Load Balancer]
-  subgraph VPC[VPC, two availability zones]
-    ALB --> T1[Fargate task]
-    ALB --> T2[Fargate task]
-  end
-  GH[GitHub Actions] -- OIDC --> ECR[(ECR)]
-  GH --> TF[Terraform] --> VPC
-  ECR --> T1
-  ECR --> T2
-  T1 --> CW[CloudWatch logs and 5xx alarm]
-  CW -- rollback --> T1
-```
+![launchpad architecture on AWS](docs/architecture.png)
 
 More detail and the reasoning are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Deployment steps are in [DEPLOY.md](DEPLOY.md).
 
