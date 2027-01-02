@@ -4,7 +4,7 @@
 
 ## 1. Tools
 
-Git, Node 22+, Terraform 1.10+, AWS CLI v2, GitHub CLI, and optionally Claude Code. Docker is not needed: GitHub builds the image. On Windows run the commands in Git Bash.
+Git, Node 22+, Terraform 1.10+, AWS CLI v2 and GitHub CLI. Docker is not needed: GitHub builds the image. On Windows run the commands in Git Bash.
 
 ```sh
 git clone https://github.com/LouisCDev/launchpad && cd launchpad
@@ -13,7 +13,7 @@ gh auth login
 aws sts get-caller-identity
 ```
 
-With Claude Code, run `claude` in this folder and type `/deploy dev`. It follows the steps below and asks before anything that costs money. To deploy into your own account from a fork, use your fork's name in the commands.
+To deploy into your own account from a fork, use your fork's name in the commands.
 
 ## 2. Bootstrap (once per AWS account)
 
